@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "517907292134",
+    "project_id": "gestordetarefasandroid",
+    "storage_bucket": "gestordetarefasandroid.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:517907292134:android:e6cb0dc177c25bfff7c027",
+        "android_client_info": {
+          "package_name": "com.example.gestordetarefasandroid"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "517907292134-4c34ddnom048hp143m20ifpfqjqmeres.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.gestordetarefasandroid",
+            "certificate_hash": "516ab4abad032415faeca969082f91cee46c3e2a"
+          }
+        },
+        {
+          "client_id": "517907292134-p1oikv11tsdard6ddsh1ksfuejvdebgh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBSdTAgpiMLbiDH1A_aLFVlJlKnVSSAGfU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "517907292134-p1oikv11tsdard6ddsh1ksfuejvdebgh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

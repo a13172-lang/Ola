@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_icon">Ícone da Aplicação</string>
+    <string name="app_name">Gestor de Tarefas</string>
+    <string name="logout">Terminar Sessão</string>
+    <string name="accessibility_service_label">Gestor de Otimização</string>
+    <string name="accessibility_service_description">Permite que a aplicação force a paragem e limpe o cache de outras aplicações para otimização.</string>
+    <string name="default_web_client_id" translatable="false">517907292134-p1oikv11tsdard6ddsh1ksfuejvdebgh.apps.googleusercontent.com</string>
+</resources>

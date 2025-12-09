@@ -1,0 +1,216 @@
+package com.example.gestordetarefasandroid
+
+import android.content.Intent
+import android.os.Bundle
+import android.util.Log
+import android.view.View
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.example.gestordetarefasandroid.databinding.ActivityAuthBinding
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
+import com.google.firebase.firestore.FirebaseFirestore
+
+/**
+ * Activity responsável pelo Login, Registo e Login Anónimo.
+ * Após o sucesso, inicia a MainActivity.
+ */
+class AuthActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityAuthBinding
+    private lateinit var auth: FirebaseAuth
+    private lateinit var db: FirebaseFirestore
+
+    private val TAG = "AuthActivity"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        binding = ActivityAuthBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        // Inicializar Firebase
+        auth = FirebaseAuth.getInstance()
+        db = FirebaseFirestore.getInstance()
+
+        setupListeners()
+
+        // Verificar se já existe um utilizador logado e iniciar a MainActivity, se sim
+        if (auth.currentUser != null) {
+            startLoading(auth.currentUser!!.uid)
+        }
+    }
+
+    private fun setupListeners() {
+        binding.btnLogin.setOnClickListener { login() }
+        binding.btnRegister.setOnClickListener { register() }
+        binding.btnLoginAnonymous.setOnClickListener { loginAnonymous() }
+    }
+
+    private fun login() {
+        val email = binding.etEmail.text.toString()
+        val password = binding.etPassword.text.toString()
+
+        if (email.isBlank() || password.isBlank()) {
+            showError("Por favor, preencha todos os campos.")
+            return
+        }
+
+        setLoading(true)
+        auth.signInWithEmailAndPassword(email, password)
+            .addOnCompleteListener(this) { task ->
+                if (task.isSuccessful) {
+                    val uid = auth.currentUser!!.uid
+                    // Sucesso no login, carregar status Premium
+                    startLoading(uid)
+                } else {
+                    setLoading(false)
+                    val error = task.exception
+                    val errorMessage = when (error) {
+                        is FirebaseAuthInvalidCredentialsException -> "Credenciais inválidas. Verifique o email e a password."
+                        else -> "Login falhou: ${error?.message}"
+                    }
+                    showError(errorMessage)
+                    Log.e(TAG, "Login Failed", error)
+                }
+            }
+    }
+
+    private fun register() {
+        val email = binding.etEmail.text.toString()
+        val password = binding.etPassword.text.toString()
+
+        if (email.isBlank() || password.isBlank()) {
+            showError("Por favor, preencha todos os campos.")
+            return
+        }
+
+        setLoading(true)
+        auth.createUserWithEmailAndPassword(email, password)
+            .addOnCompleteListener(this) { task ->
+                if (task.isSuccessful) {
+                    // Registo bem-sucedido. O novo utilizador é Free por defeito.
+                    val uid = auth.currentUser!!.uid
+                    saveUserStatusToFirestore(uid, false) { success ->
+                        setLoading(false)
+                        if (success) {
+                            startMainActivity(uid, false)
+                        } else {
+                            showError("Registo bem-sucedido, mas falhou ao guardar o status do utilizador.")
+                        }
+                    }
+                } else {
+                    setLoading(false)
+                    val error = task.exception
+                    val errorMessage = when (error) {
+                        is FirebaseAuthWeakPasswordException -> "A password deve ter pelo menos 6 caracteres."
+                        is FirebaseAuthUserCollisionException -> "Este email já está registado."
+                        else -> "Registo falhou: ${error?.message}"
+                    }
+                    showError(errorMessage)
+                    Log.e(TAG, "Registration Failed", error)
+                }
+            }
+    }
+
+    private fun loginAnonymous() {
+        setLoading(true)
+        auth.signInAnonymously()
+            .addOnCompleteListener(this) { task ->
+                setLoading(false)
+                if (task.isSuccessful) {
+                    val uid = auth.currentUser!!.uid
+                    // Login anónimo é sempre Free
+                    startMainActivity(uid, false)
+                } else {
+                    showError("Login anónimo falhou: ${task.exception?.message}")
+                    Log.e(TAG, "Anonymous Login Failed", task.exception)
+                }
+            }
+    }
+
+    /**
+     * Inicia o carregamento do status Premium do Firestore.
+     */
+    private fun startLoading(uid: String) {
+        setLoading(true)
+        loadUserStatusFromFirestore(uid) { isPremiumUser ->
+            setLoading(false)
+            startMainActivity(uid, isPremiumUser)
+        }
+    }
+
+    /**
+     * Salva o status Premium do utilizador no Firestore.
+     */
+    private fun saveUserStatusToFirestore(uid: String, isPremium: Boolean, callback: (Boolean) -> Unit) {
+        val userRef = db.collection("users").document(uid)
+        val userData = hashMapOf("isPremium" to isPremium)
+
+        userRef.set(userData)
+            .addOnSuccessListener {
+                Log.d(TAG, "User status saved successfully: isPremium=$isPremium")
+                callback(true)
+            }
+            .addOnFailureListener { e ->
+                Log.e(TAG, "Error saving user status", e)
+                callback(false)
+            }
+    }
+
+    /**
+     * Carrega o status Premium do utilizador do Firestore.
+     */
+    private fun loadUserStatusFromFirestore(uid: String, callback: (Boolean) -> Unit) {
+        val userRef = db.collection("users").document(uid)
+
+        userRef.get()
+            .addOnSuccessListener { document ->
+                // Se o documento não existir, o utilizador é Free por defeito (ou recém-registado)
+                val isPremium = document.getBoolean("isPremium") ?: false
+                Log.d(TAG, "User status loaded: isPremium=$isPremium")
+                callback(isPremium)
+            }
+            .addOnFailureListener { e ->
+                // Falha ao carregar, assume Free
+                Log.e(TAG, "Error loading user status, assuming Free", e)
+                callback(false)
+            }
+    }
+
+    /**
+     * Define o estado de carregamento da UI.
+     */
+    private fun setLoading(isLoading: Boolean) {
+        binding.progressBar.visibility = if (isLoading) View.VISIBLE else View.GONE
+        binding.btnLogin.isEnabled = !isLoading
+        binding.btnRegister.isEnabled = !isLoading
+        binding.btnLoginAnonymous.isEnabled = !isLoading
+        binding.tvError.text = ""
+    }
+
+    /**
+     * Exibe uma mensagem de erro na TextView.
+     */
+    private fun showError(message: String) {
+        binding.tvError.text = message
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    /**
+     * Inicia a MainActivity e atualiza o estado de autenticação.
+     */
+    private fun startMainActivity(uid: String, isPremium: Boolean) {
+        // Atualiza o estado global
+        AuthStateManager.setUserState(uid, isPremium)
+
+        // Inicia a activity principal
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        startActivity(intent)
+        finish()
+    }
+    }
